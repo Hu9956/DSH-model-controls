@@ -166,13 +166,13 @@ test('CJK IME composition events in search input never dismiss panel or steal fo
   assert.ok(search)
   assert.equal(win.document.activeElement, search)
 
-  // MenuSurface, ScrollArea & unified 16x16 @kewen/dsh-ui SVG icons are mounted
+  // MenuSurface, ScrollArea & unified 24x24 @kewen/dsh-ui SVG icons are mounted
   assert.ok(query('.dsh003-picker-panel.hs-msurf'))
   assert.ok(query('.dsh003-picker-model-scroll.dsh-scroll-frame'))
   assert.ok(query('.dsh003-picker-model-list.dsh-scroll-area'))
-  assert.equal(query('.dsh003-picker-search-icon svg.dsh-icon')?.getAttribute('viewBox'), '0 0 16 16')
-  assert.equal(query('.dsh003-picker-row-check svg.dsh-icon')?.getAttribute('viewBox'), '0 0 16 16')
-  assert.equal(query('.dsh003-picker-row-star svg.dsh-icon')?.getAttribute('viewBox'), '0 0 16 16')
+  assert.equal(query('.dsh003-picker-search-icon svg.dsh-icon')?.getAttribute('viewBox'), '0 0 24 24')
+  assert.equal(query('.dsh003-picker-row-check svg.dsh-icon')?.getAttribute('viewBox'), '0 0 24 24')
+  assert.equal(query('.dsh003-picker-row-star svg.dsh-icon')?.getAttribute('viewBox'), '0 0 24 24')
 
   // Escape & ArrowDown while isComposing=true must NOT collapse search, close panel or move focus to model rows
   await action(() => {
