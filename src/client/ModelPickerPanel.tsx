@@ -141,6 +141,8 @@ export function ModelPickerPanel(props: {
   /** 模型或档位切换失败的提示；只显示文字，不配重试（重试目录救不回一次切换，重新点选即可）。 */
   selectionError?: string | null
   onSelectEffort?(effortId: string): void
+  /** 拖动或键盘调节滑杆过程中的临时预览档位（仅前端展示，不发请求；松手/取消/卸载时传 null）。 */
+  onPreviewEffort?(effortId: string | null): void
   /** 点击顶栏「+」打开宿主「设置 → 模型 / 供应商」页面（可选；外部复用时不传则隐藏）。 */
   onOpenSettings?(): void
   onClose(): void
@@ -376,6 +378,19 @@ export function ModelPickerPanel(props: {
     ? clamp(Math.round(dragRatio * maxIndex), 0, maxIndex)
     : clamp(snapIndex ?? activeIndex, 0, maxIndex)
   const positionRatio = dragRatio !== null ? dragRatio : (effortCount > 1 ? liveIndex / (effortCount - 1) : 0)
+
+  // 拖动或键盘预选跨格时把临时档位同步给触发按钮信号格（同帧生效，松手/取消/关面板归零）。
+  const previewEffortId = (dragRatio !== null || snapIndex !== null) && efforts !== undefined
+    ? (efforts[liveIndex]?.id ?? null)
+    : null
+  const onPreviewEffortRef = React.useRef(props.onPreviewEffort)
+  onPreviewEffortRef.current = props.onPreviewEffort
+  React.useLayoutEffect(() => {
+    onPreviewEffortRef.current?.(previewEffortId)
+  }, [previewEffortId])
+  React.useLayoutEffect(() => () => {
+    onPreviewEffortRef.current?.(null)
+  }, [])
 
   const displayedEffortName = React.useMemo(() => {
     if (!efforts || efforts.length === 0) return ''

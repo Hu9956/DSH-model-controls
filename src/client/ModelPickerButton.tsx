@@ -54,7 +54,11 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
     })
   }
   const [open, setOpen] = React.useState(false)
+  const [previewEffort, setPreviewEffort] = React.useState<string | null>(null)
   React.useLayoutEffect(() => { if (locked) setOpen(false) }, [locked])
+  React.useLayoutEffect(() => {
+    if (!open) setPreviewEffort(null)
+  }, [open])
   // 官方模型入口在右侧：弹层右缘对齐按钮右缘，向左展开。
   const [pos, setPos] = React.useState<React.CSSProperties | null>(null)
   const buttonRef = React.useRef<HTMLButtonElement | null>(null)
@@ -158,15 +162,20 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
     // default 路由不在已公布分组里（仍可服务）：回退显示模型 id
     return selection.model
   }, [selection, currentModel])
-  const currentEffortName = React.useMemo(() => {
-    if (selection === null) return null
+  const effectiveEffort = React.useMemo(() => {
+    if (selection === null) return undefined
     const reasoning = currentModel?.reasoning
-    if (reasoning === undefined || reasoning.efforts.length <= 1) return null
-    const effectiveEffort = selection.reasoningEffort ?? reasoning.defaultEffort
+    if (reasoning === undefined || reasoning.efforts.length <= 1) return undefined
+    if (previewEffort !== null && reasoning.efforts.some(e => e.id === previewEffort)) {
+      return previewEffort
+    }
+    return selection.reasoningEffort ?? reasoning.defaultEffort
+  }, [selection, currentModel, previewEffort])
+  const currentEffortName = React.useMemo(() => {
     if (effectiveEffort === undefined) return null
-    const effort = reasoning.efforts.find(e => e.id === effectiveEffort)
+    const effort = currentModel?.reasoning?.efforts.find(e => e.id === effectiveEffort)
     return effort?.name ?? effectiveEffort
-  }, [selection, currentModel])
+  }, [effectiveEffort, currentModel])
 
   /** 按钮显示的模型名：开关关闭时用完整上游名；开启时只压缩模型那一段，
    * `· 路由来源` 原样保留（供应商不改）。Magpie 的显示名是「模型 · 路由来源」，
@@ -209,9 +218,8 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
     const reasoning = currentModel?.reasoning
     if (reasoning === undefined || reasoning.efforts.length <= 1) return null
     const ids = reasoning.efforts.map(e => e.id)
-    const effort = selection?.reasoningEffort ?? reasoning.defaultEffort
-    return effortSignal(ids, effort)
-  }, [selection?.reasoningEffort, currentModel, hasNoEfforts])
+    return effortSignal(ids, effectiveEffort)
+  }, [effectiveEffort, currentModel, hasNoEfforts])
 
   const signalTotal = buttonSignal?.total ?? 0
   const signalOff = buttonSignal?.off ?? false
@@ -312,6 +320,7 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
           containerStyle={pos}
           onPick={pick}
           onSelectEffort={handleSelectEffort}
+          onPreviewEffort={setPreviewEffort}
           onOpenSettings={onOpenSettings === undefined ? undefined : () => {
             closeMenu(false)
             onOpenSettings()

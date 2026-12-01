@@ -596,6 +596,65 @@ test('pointercancel restores the confirmed effort and sends no selection', async
   await pointer(win, 'pointerup')
   assert.equal(f.calls.length, 0)
 })
+
+test('dragging the slider updates the trigger signal bars live and restores on cancel', async () => {
+  const f = fixture()
+  f.publish({
+    current: { provider: 'p', model: 'a', reasoningEffort: 'medium' },
+    groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
+      reasoning: {
+        efforts: [
+          { id: 'off', name: 'Off' },
+          { id: 'low', name: 'Low' },
+          { id: 'medium', name: 'Medium' },
+          { id: 'high', name: 'High' },
+        ],
+        defaultEffort: 'medium',
+      } }] }],
+  })
+  await render(f.directory)
+  await open()
+  const slider = query('[role="slider"]')
+  const signal = () => query('.dsh003-picker-effort-signal')
+
+  // 初始：3 档里的中（2/3）
+  assert.equal(signal().getAttribute('data-active'), '2')
+  assert.equal(signal().getAttribute('data-off'), 'false')
+
+  // 按住并拖到最左（关闭）：信号格立刻切为斜杠关闭态，但尚未提交请求
+  await pointer(slider, 'pointerdown', 1, 200)
+  await pointer(win, 'pointermove', 1, 110)
+  assert.equal(signal().getAttribute('data-active'), '0')
+  assert.equal(signal().getAttribute('data-off'), 'true')
+  assert.ok(query('.dsh003-picker-signal-slash') !== null)
+  assert.equal(f.calls.length, 0, 'dragging must preview without submitting')
+
+  // 不松手继续拖到最右（高）：信号格立刻满格（3/3）
+  await pointer(win, 'pointermove', 1, 290)
+  assert.equal(signal().getAttribute('data-active'), '3')
+  assert.equal(signal().getAttribute('data-off'), 'false')
+  assert.equal(f.calls.length, 0)
+
+  // 取消拖动：信号格立刻还原到已确认的「中」（2/3）
+  await pointer(win, 'pointercancel', 1, 290)
+  assert.equal(signal().getAttribute('data-active'), '2')
+  assert.equal(signal().getAttribute('data-off'), 'false')
+  assert.equal(f.calls.length, 0)
+})
+
+test('keyboard slider preview updates the trigger signal bars and Escape restores them', async () => {
+  const f = fixture()
+  await render(f.directory)
+  await open()
+  const slider = query('[role="slider"]')
+  assert.equal(query('.dsh003-picker-effort-signal').getAttribute('data-active'), '1')
+  await key(slider, 'ArrowRight')
+  assert.equal(query('.dsh003-picker-effort-signal').getAttribute('data-active'), '2')
+  assert.equal(f.calls.length, 0)
+  await key(slider, 'Escape')
+  assert.equal(query('.dsh003-picker-effort-signal').getAttribute('data-active'), '1')
+  assert.equal(f.calls.length, 0)
+})
 test('only the owning pointer can finish, and pointerup commits once', async () => {
   const f = fixture(); await render(f.directory); await open()
   await pointer(query('[role="slider"]'), 'pointerdown')
