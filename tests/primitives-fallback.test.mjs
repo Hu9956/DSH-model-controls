@@ -110,8 +110,10 @@ test('without the primitives package the plugin applies, renders its button and 
   await action(() => root.render(React.createElement(entry.component, { locked: false, ...entry.value.inject('s') })))
   const button = query('.dsh003-picker-btn')
   assert.ok(button, 'the model picker button renders')
-  // 自带的下拉箭头：官方原件同一条 path。
-  assert.equal(query('.dsh003-picker-chev path').getAttribute('d'), 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6')
+  // 下拉箭头统一走 @kewen/dsh-ui ChevronDownIcon（24×24、14px → sw=1.7、1.00px 光学线宽）。
+  assert.equal(query('.dsh003-picker-chev').getAttribute('viewBox'), '0 0 24 24')
+  assert.equal(query('.dsh003-picker-chev').getAttribute('stroke-width'), '1.7')
+  assert.equal(query('.dsh003-picker-chev path').getAttribute('d'), 'm6 9 6 6 6-6')
   await action(() => button.click())
   const panel = query('.dsh003-picker-panel')
   assert.ok(panel, 'the panel opens')

@@ -71,7 +71,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   background: var(--dsw-alias-interactive-bg-hover) !important;
 }
 .dsh003-picker-btn:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-border-l3) !important;
+  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
 }
 .dsh003-picker-btn:disabled {
   color: var(--dsw-alias-label-dimmed) !important;
@@ -143,10 +143,10 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
-/* 箭头：官方 IconChevronDownOutline14 原件（caption tone），open 态翻转（官方 .chevron 同款） */
+/* 箭头：@kewen/dsh-ui ChevronDownIcon（14px 1.00px 恒定线宽，Tier-3 tertiary 静息色），open 态翻转 */
 .dsh003-picker-chev {
   flex: 0 0 auto !important;
-  color: var(--dsw-alias-label-caption) !important;
+  color: var(--dsw-alias-label-tertiary) !important;
   transition: transform 120ms ease, width 140ms ease, opacity 140ms ease !important;
 }
 /* 量宽探针：绝对定位、不可见、不可交互、从不参与折叠，确保测量结果与当前渲染状态无关。 */
@@ -186,7 +186,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
    16px 双轨曲率（--dsh-corner-shape）及 macOS CSS anchor backing 由 @kewen/dsh-ui 的 MenuSurface 管理。 */
 .dsh003-picker-panel {
   position: fixed !important;
-  z-index: 60 !important;
+  z-index: 1100 !important;
   display: flex !important;
   flex-direction: column !important;
   width: min(320px, calc(100vw - 16px)) !important;
@@ -325,7 +325,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   inset: 6px 2px !important;
   border-radius: var(--dsw-radius-sm, 8px) !important;
   corner-shape: var(--dsh-corner-shape, var(--dsw-corner-shape, round)) !important;
-  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-border-l3)) !important;
+  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
   pointer-events: none !important;
 }
 .dsh003-picker-prov[data-active="true"] {
@@ -379,13 +379,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   opacity: 0 !important;
 }
 /* 收藏项（顶栏首项）：激活时宿主语义暖黄实心星（M-053：星色语义统一黄系）；
-   .dsh-icon 默认按 1em 跟随父级 font-size，而 .dsh003-picker-prov 为 13px 会把星星压成 13px（可见约 10.6px），
-   明显小于旁边 18px 满幅供应商 Logo 并制造视觉大空隙；显式定为 19px 盒 + 1.4 线宽（可见约 15.4×14.8px），与 18px 图标光学齐平。 */
-.dsh003-picker-prov-fav .dsh-icon {
-  width: 19px !important;
-  height: 19px !important;
-  stroke-width: 1.4 !important;
-}
+   尺寸与线宽直接由 <StarIcon size={18} /> 走 @kewen/dsh-ui v0.2.25 1.00px 恒定线宽，与 18px 供应商 Logo 光学齐平。 */
 .dsh003-picker-prov-fav[data-active="true"] {
   color: var(--dsw-alias-state-warn-primary) !important;
 }
@@ -405,8 +399,8 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   height: 28px !important;
   padding: 0 !important;
   border: none !important;
-  border-radius: var(--dsw-radius-sm, 8px) !important;
-  corner-shape: var(--dsh-corner-shape, var(--dsw-corner-shape, round)) !important;
+  border-radius: 50% !important;
+  corner-shape: round !important;
   background: transparent !important;
   color: var(--dsw-alias-label-secondary) !important;
   cursor: pointer !important;
@@ -428,7 +422,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
 }
 .dsh003-picker-top-btn:focus-visible {
   outline: none !important;
-  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-border-l3)) !important;
+  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
   color: var(--dsw-alias-label-primary) !important;
 }
 /* 提供方 logo（M-051）：内联 SVG fill=currentColor，色彩继承按钮文本色
@@ -540,10 +534,6 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   color: var(--dsw-alias-label-primary) !important;
   pointer-events: none !important;
 }
-.dsh003-picker-search-icon .dsh-icon {
-  width: 14px !important;
-  height: 14px !important;
-}
 .dsh003-picker-search {
   display: block !important;
   width: 100% !important;
@@ -555,7 +545,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   border-radius: 0 !important;
   background: transparent !important;
   color: var(--dsw-alias-label-primary) !important;
-  font-size: 12.5px !important;
+  font-size: var(--dsh-text-md, 13px) !important;
   box-sizing: border-box !important;
   outline: none !important;
 }
@@ -565,10 +555,6 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
 .dsh003-picker-search-close {
   position: absolute !important;
   right: 0 !important;
-}
-.dsh003-picker-search-close .dsh-icon {
-  width: 14px !important;
-  height: 14px !important;
 }
 .dsh003-picker-model-list {
   flex: 1 !important;
@@ -627,7 +613,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
 }
 .dsh003-picker-retry:focus-visible {
   outline: none !important;
-  box-shadow: 0 0 0 2px var(--dsw-alias-border-l3) !important;
+  box-shadow: 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
 }
 
 /* 渠道小标题：并格入口（如 Magpie 的三个协议）在列表里按渠道分组，每组前一行。
@@ -685,7 +671,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
 /* 行按钮获焦：环描在外壳上（2px 内阴影随外壳圆角），底色与悬停一致 */
 .dsh003-picker-model-item:has(> .dsh003-picker-model-row:focus-visible) {
   background: var(--dsw-alias-interactive-bg-hover) !important;
-  box-shadow: inset 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-border-l3)) !important;
+  box-shadow: inset 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
 }
 .dsh003-picker-model-item[data-active="true"] {
   background: var(--dsw-alias-interactive-bg-hover) !important;
@@ -769,19 +755,19 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   flex: none !important;
   padding: 0 !important;
   border: none !important;
-  border-radius: var(--dsw-radius-sm, 8px) !important;
-  corner-shape: var(--dsh-corner-shape, var(--dsw-corner-shape, round)) !important;
+  border-radius: 50% !important;
+  corner-shape: round !important;
   background: transparent !important;
-  color: var(--dsw-alias-label-caption) !important;
+  color: var(--dsw-alias-label-tertiary) !important;
   cursor: pointer !important;
   box-sizing: border-box !important;
-  opacity: 0.68 !important;
+  opacity: 1 !important;
   transition: color 120ms ease, opacity 120ms ease !important;
 }
-/* 收藏与否均有焦点环；内阴影随星标自身 8px 圆角 */
+/* 收藏与否均有焦点环；内阴影随星标自身正圆弧 */
 .dsh003-picker-row-star:focus-visible {
   outline: none !important;
-  box-shadow: inset 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-border-l3)) !important;
+  box-shadow: inset 0 0 0 2px var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
 }
 .dsh003-picker-row-star:not([data-fav="true"]):focus-visible {
   opacity: 1 !important;
@@ -802,10 +788,6 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
     color: var(--dsw-alias-state-warn-primary) !important;
   }
 }
-.dsh003-picker-row-star .dsh-icon {
-  width: 14px !important;
-  height: 14px !important;
-}
 .dsh003-picker-row-star[data-fav="true"] {
   opacity: 1 !important;
   color: var(--dsw-alias-state-warn-primary) !important;
@@ -820,10 +802,6 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   height: 14px !important;
   flex: none !important;
   color: var(--dsw-alias-label-secondary) !important;
-}
-.dsh003-picker-row-check .dsh-icon {
-  width: 13px !important;
-  height: 13px !important;
 }
 
 /* ⑥ 底部：思考强度单行集成条（左右 16px 与顶栏/模型名/官方选项区四层严格齐平） */
@@ -966,7 +944,7 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   transform: translate(-50%, -50%) scale(1.15) !important;
 }
 .dsh003-picker-range:focus-visible ~ .dsh003-picker-knob {
-  border-color: var(--dsh-focus-ring-color, var(--dsw-alias-border-l3)) !important;
+  border-color: var(--dsh-focus-ring-color, var(--dsw-alias-state-business-primary)) !important;
 }
 
 /* 拖动中：位移过渡旁路——关掉后 1:1 直跟零迟滞；触感过渡保留。松手 data-dragging 归 false → 平滑吸附 */

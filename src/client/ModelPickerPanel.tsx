@@ -718,7 +718,7 @@ export function ModelPickerPanel(props: {
                       setFavView(!favView)
                     }}
                   >
-                    <StarIcon size={19} inline={false} filled={favView} />
+                    <StarIcon size={18} inline={false} filled={favView} />
                   </button>
                 </Tooltip>
                 {families.map(family => {
@@ -829,7 +829,7 @@ export function ModelPickerPanel(props: {
                         <ModelName name={row.primary} />
                         {active && (
                           <span className="dsh003-picker-row-check" aria-hidden="true">
-                            <CheckIcon size={13} inline={false} />
+                            <CheckIcon size={14} inline={false} />
                           </span>
                         )}
                       </span>
@@ -840,7 +840,7 @@ export function ModelPickerPanel(props: {
                       <ModelName name={row.primary} />
                       {active && (
                         <span className="dsh003-picker-row-check" aria-hidden="true">
-                          <CheckIcon size={13} inline={false} />
+                          <CheckIcon size={14} inline={false} />
                         </span>
                       )}
                     </span>
