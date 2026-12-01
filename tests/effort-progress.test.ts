@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { effortKeyOf, effortMeterHeight, effortProgress } from '../src/client/effort-labels'
+import { effortKeyOf, effortMeterHeight, effortProgress, effortSignal } from '../src/client/effort-labels'
+import { signalBarHeights, signalIconWidth } from '../src/client/EffortSignalIcon'
 
 /**
  * 竖条的填充比例。
@@ -128,4 +129,43 @@ test('the drawn height keeps off and the weakest level distinguishable', () => {
 test('a single-level model draws full rather than nothing', () => {
   // 只有一档时没有「进度」可言；画 0 会看起来像关闭。
   assert.equal(effortMeterHeight(['high'], 'high'), 1)
+})
+
+test('effortSignal counts active effort levels dynamically and excludes off spellings', () => {
+  assert.deepEqual(effortSignal(['low', 'high'], 'low'), { total: 2, active: 1, off: false })
+  assert.deepEqual(effortSignal(['low', 'high'], 'high'), { total: 2, active: 2, off: false })
+  assert.deepEqual(effortSignal(['off', 'low', 'medium', 'high'], 'medium'), { total: 3, active: 2, off: false })
+  assert.deepEqual(effortSignal(['minimal', 'low', 'medium', 'high', 'xhigh'], 'high'), { total: 5, active: 4, off: false })
+  assert.deepEqual(effortSignal(['Extra_High', 'Max'], 'extra-high'), { total: 2, active: 1, off: false })
+})
+
+test('effortSignal marks every off spelling as 0 lit bars with off=true', () => {
+  for (const spelling of ['off', 'none', 'disabled', 'false', 'no', 'nothink', 'no-think', 'no_think', 'Off', 'No Think']) {
+    assert.deepEqual(
+      effortSignal([spelling, 'low', 'medium', 'high'], spelling),
+      { total: 3, active: 0, off: true },
+      `${spelling} must produce 3 dim bars with off=true`,
+    )
+  }
+})
+
+test('effortSignal returns null when there are no real strength levels and handles unknown active ids', () => {
+  assert.equal(effortSignal([], undefined), null)
+  assert.equal(effortSignal(['off', 'none'], 'off'), null)
+  assert.deepEqual(effortSignal(['low', 'high'], undefined), { total: 2, active: 0, off: false })
+  assert.deepEqual(effortSignal(['low', 'high'], 'nonsense'), { total: 2, active: 0, off: false })
+})
+
+test('signalBarHeights strictly ascend and signalIconWidth protects single-bar off state', () => {
+  for (const count of [2, 3, 4, 5, 6]) {
+    const heights = signalBarHeights(count)
+    assert.equal(heights.length, count)
+    for (let i = 1; i < heights.length; i += 1) {
+      assert.ok(heights[i] > heights[i - 1], `bar ${i} must be taller than bar ${i - 1} for ${count} bars`)
+    }
+    assert.equal(heights.at(-1), 11, 'tallest bar caps at 11px')
+  }
+  assert.ok(signalIconWidth(1, true) >= 8, 'single-bar off state keeps minimum width for slash')
+  assert.equal(signalIconWidth(4, false), 12.5)
+  assert.equal(signalIconWidth(5, false), 16)
 })

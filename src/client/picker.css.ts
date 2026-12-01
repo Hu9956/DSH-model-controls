@@ -77,81 +77,38 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   color: var(--dsw-alias-label-dimmed) !important;
   cursor: default !important;
 }
-/* 档位竖条：档位文字让位时才出现（由按钮上的 data-meter 控制，见下）。
-   默认 display:none——有档位的模型都会渲染这根元素，但要到让位时才显示。
-   轨道 = 文字色 10% 透明（对齐 ZCode 的 bg-foreground/10），
-   填充从底部往上长，高度由内联 style 按档位比例给出。
-   注意：这条基础规则必须排在让位规则**之前**——同特异性同 !important，
-   后面的规则胜出，排反了会把 display:block 整个盖掉，竖条永远不出现。 */
-.dsh003-picker-effort-meter {
-  display: none !important;
-  position: relative !important;
+/* 思考强度信号格：按模型实际有效档位数动态绘制（圆角胶囊柱，总高 11px）。
+   配色走低调灰白明暗对比（DSH 语义色令牌）：
+   - 点亮柱：--dsw-alias-label-secondary（与模型名/logo 同墨色，低调协调）
+   - 未点亮柱：--dsw-alias-label-primary 17% 透明（清晰可读但克制）
+   - 关闭思考态：全灰空信号（20% 透明）+ 45° 收紧斜杠（--dsw-alias-label-tertiary）+ SVG mask 镂空断口 */
+.dsh003-picker-effort-signal {
+  display: inline-flex !important;
+  align-items: center !important;
   flex: 0 0 auto !important;
-  /* 3px 宽 × 12px 高：比 16px 的品牌 logo 小一档。
-     logo 墨迹通常只占盒子的 80%，所以 12px 的竖条与它视觉等重，不会抢过图标。 */
-  width: 3px !important;
-  height: 12px !important;
-  overflow: hidden !important;
-  border-radius: 999px !important;
-  corner-shape: round !important;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent) !important;
+  height: 11px !important;
+  margin: 0 1px 0 2px !important;
 }
-.dsh003-picker-effort-meter-fill {
-  position: absolute !important;
-  bottom: 0 !important;
-  left: 0 !important;
-  width: 100% !important;
-  border-radius: 999px !important;
-  corner-shape: round !important;
-  background: var(--dsw-static-deepseek-400) !important;
-  transition: height 120ms ease !important;
+.dsh003-picker-effort-signal svg {
+  display: block !important;
+  overflow: visible !important;
 }
-/* 关闭思考：只有空轨道。轨道留着是为了把「有档位但已关闭」与
-   「这个模型根本没有档位」（不渲染竖条）区分开。 */
-.dsh003-picker-effort-meter[data-empty="true"] .dsh003-picker-effort-meter-fill {
-  display: none !important;
+.dsh003-picker-signal-bar {
+  fill: color-mix(in srgb, var(--dsw-alias-label-primary) 17%, transparent) !important;
+  transition: fill 140ms ease !important;
 }
-
-/* 「这个模型没有档位」的竖条形态：一根更短、更淡的轨道，不填充。
-   为什么和「关闭思考」的空轨道不同（12px/10% vs 8px/6%）：
-   两者意思不一样——「关闭」是有这个能力、此刻关掉了；「没有档位」是
-   根本没有这个能力。意思不同，外观就必须不同。
-   短一截是关键：3px 宽下长度的差别比亮度更容易分辨。
-   文字形态下它显示「无」（见 effortNoneShort），与这根轨道互斥——
-   就像「高」与正常竖条互斥一样，它们是同一个位置的两种形态。
-   垂直居中由父级 .dsh003-picker-btn 的 align-items:center 保证。 */
-.dsh003-picker-effort-meter[data-none="true"] {
-  height: 8px !important;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent) !important;
+.dsh003-picker-signal-bar[data-active="true"] {
+  fill: var(--dsw-alias-label-secondary) !important;
 }
-
-/* 窄容器降级：**宽度连续收缩，不设台阶**。
- *
- * 按钮的宽度上限只有一个连续公式（见 .dsh003-picker-btn 的 max-width），
- * 所以窗口拖窄时不是「跳一档」，而是每一像素都在变。宽度不够时：
- *
- *   1. 模型名先被省略号吃掉 —— 这是 text-overflow: ellipsis 的连续收缩，
- *      每拖窄一点就少吃一个字，不会整块消失。
- *   2. 模型名缩到 0 后，才轮到档位文字：淡出收成 0 宽，同时竖条淡入。
- *   3. 更窄（≤200px）时连箭头也收掉——它是唯一需要宽度阈值的元素。
- *
- * 为什么以前会「一大段文字突然变没有」：
- * 旧版按容器宽度分了 300 / 240 / 200 三级 max-width 台阶（160 / 57 / 39），
- * 还额外用 display: none 整块砍掉模型名。台阶一过按钮宽度瞬间变，文字就整段没了。
- * 现在 max-width 连续，只有「让位」是离散的，且每一处让位都带 140ms 过渡。
- *
- * 为什么必须有 calc(100cqw - 140px) 这一项：
- * 宿主 composer 行是 flex-wrap: wrap，右侧 .trailing 是 flex: 0 0 auto（拒绝收缩），
- * tools 80 + 间距 12 + 发送 34 + 间距 8 = 134px 是行里别人占死的宽度。
- * 按钮一旦超过「行宽 - 140」，整组就换行。这一项保证无论怎么拖都不会换行。
- *
- * 竖条颜色用主题的 DeepSeek 蓝（#7aaaff），与面板滑杆最高档刻度同色；不用成功绿
- * ——绿色在 DSH 里表示运行中/成功，思考强度借这个语义会让界面自相矛盾。 */
+.dsh003-picker-effort-signal[data-off="true"] .dsh003-picker-signal-bar {
+  fill: color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent) !important;
+}
+.dsh003-picker-signal-slash {
+  stroke: var(--dsw-alias-label-tertiary) !important;
+}
 
 /* 折叠：由 use-effort-truncation.ts 实测溢出量后打 data 属性，
-   CSS 只负责「折叠长什么样」。**没有任何宽度阈值**——
-   箭头与档位文字是否让位取决于按钮实测放不放得下，而不是窗口多宽。
-
+   CSS 只负责「折叠长什么样」，没有任何宽度阈值。
    为什么箭头要负 margin 补偿：宽度归零后它仍是个 flex 项，两侧 gap 照占；
    负 margin 把这份 gap 一起抵消，让「宽度为零」在几何上也真的等于零。 */
 
@@ -163,10 +120,8 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   overflow: hidden !important;
 }
 
-/* 折叠最末一级：连模型名一起收掉，只留 logo + 竖条。
-   为什么不是让它继续省略号：宽度只够一个字符时，屏幕上是「V.…」——读不出
-   任何信息，却仍占着比图标更宽的位置，看起来像坏了。ZCode 在同一宽度下也
-   是整个收起模型名。要么读得出来，要么不显示，不留半截。 */
+/* 折叠最末一级：连模型名一起收掉，只留 logo（与信号格，若有）。
+   宽度只够一个字符时屏幕上是「V.…」——读不出信息，却仍占着比图标更宽的位置。 */
 .dsh003-picker-btn[data-compact-label="true"] .dsh003-picker-btn-label {
   position: absolute !important;
   left: 0 !important;
@@ -177,36 +132,10 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   pointer-events: none !important;
 }
 
-/* 折叠第二级：档位文字淡出、竖条淡入。
-   同样没有阈值——箭头收掉后仍放不下才轮到这一级（JS 实测）。
-   这里只负责「让位长什么样」。
-
-   用 absolute 把档位文字整个移出 flex 流：只设 width:0 仍会保留它两侧的
-   4px 间距和一个 flex 项的位置，让位就不彻底；而 display:none 又无法过渡。
-   absolute + opacity 过渡既能淡出，又立刻把宽度和间距一并交还给模型名。 */
-.dsh003-picker-btn[data-meter="true"] .dsh003-picker-btn-effort {
-  position: absolute !important;
-  left: 0 !important;
-  bottom: 0 !important;
-  width: 0 !important;
-  opacity: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
-}
-.dsh003-picker-btn[data-meter="true"] .dsh003-picker-effort-meter {
-  display: block !important;
-  animation: dsh003-meter-in 140ms ease both;
-}
-
-@keyframes dsh003-meter-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 .dsh003-picker-btn-label {
-  /* 可以一路缩到 0：这是「慢慢缩进」的主体，由省略号连续表达。
+  /* 可以一路缩到 0：由省略号连续收缩。
      max-width 是名字自身的固定上限（LABEL_MAX，见 use-effort-truncation.ts）：
-     宽屏下按钮不随模型名长短忽宽忽窄；档位文字不受此约束。 */
+     宽屏下按钮不随模型名长短忽宽忽窄。 */
   flex: 1 1 auto !important;
   min-width: 0 !important;
   max-width: ${LABEL_MAX}px !important;
@@ -214,26 +143,13 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
-/* 思考深度：官方 caption 用色。
-   flex: 0 0 auto = 不参与收缩，是按钮里最后一个让位的东西——
-   只有箭头已经收掉、按钮仍放不下它时，才由 data-meter 把它淡出成竖条。 */
-.dsh003-picker-btn-effort {
-  flex: 0 0 auto !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  color: var(--dsw-alias-label-caption) !important;
-  transition: width 140ms ease, opacity 140ms ease !important;
-}
 /* 箭头：官方 IconChevronDownOutline14 原件（caption tone），open 态翻转（官方 .chevron 同款） */
 .dsh003-picker-chev {
   flex: 0 0 auto !important;
   color: var(--dsw-alias-label-caption) !important;
   transition: transform 120ms ease, width 140ms ease, opacity 140ms ease !important;
 }
-/* 量宽探针：按真实内容排版（宽度可读），但绝对定位、不可见、不可交互。
-   四根分别量 logo / 档位文字 / 箭头 / 竖条，**都从不参与折叠**，
-   所以测量结果与当前渲染状态无关——这是 0.2.19 疯狂抖动的根治方式。 */
-/* 0 尺寸裁剪框：让探针按真实宽度排版（宽度可读），同时不伸出按钮撑出横向滚动。 */
+/* 量宽探针：绝对定位、不可见、不可交互、从不参与折叠，确保测量结果与当前渲染状态无关。 */
 .dsh003-picker-probes {
   position: absolute !important;
   top: 0 !important;
@@ -254,18 +170,13 @@ div:has(> [data-slot="conversation.input.model"] .dsh003-model-controls) + div:h
   font-weight: 400 !important;
   line-height: 20px !important;
 }
-/* logo 与竖条探针：尺寸必须与真实元素一致（16px logo、3px 竖条）。 */
+/* logo 与信号格探针：尺寸与真实元素一致。 */
 .dsh003-picker-logo-probe {
   width: 16px !important;
   height: 16px !important;
 }
-.dsh003-picker-meter-probe {
-  width: 3px !important;
-  height: 12px !important;
-}
-/* 模型名探针：按真实内容排版（宽度可读），同样绝对定位、从不参与折叠。 */
-.dsh003-picker-label-probe {
-  white-space: nowrap !important;
+.dsh003-picker-signal-probe {
+  height: 11px !important;
 }
 .dsh003-picker-btn[data-open="true"] .dsh003-picker-chev {
   transform: rotate(180deg) !important;

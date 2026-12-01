@@ -12,7 +12,8 @@ import { displayProviderIcon } from './display-identity'
 import { createCatalogAdapter, type ModelDirectoryFace } from './model-catalog'
 import { compactModelName, isMagpieRoute, splitMagpieModelName } from './magpie-display'
 import { compactNamesEnabled } from './compact-names'
-import { effortKeyOf, effortMeterHeight, effortProgress } from './effort-labels'
+import { effortKeyOf, effortSignal } from './effort-labels'
+import { EffortSignalIcon, signalIconWidth } from './EffortSignalIcon'
 import { useButtonCollapse } from './use-effort-truncation'
 import { format, pickerFallback, type PickerKey, type Translate } from './locales'
 
@@ -190,60 +191,47 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
     && (currentModel.reasoning === undefined || currentModel.reasoning.efforts.length <= 1)
 
   /**
-   * 按钮上档位位置的文字。
-   *
-   * 「没有档位」也走这一条管线，当作一个名叫「无」的档位——它不是特例，
-   * 只是在竖条形态下画成一根短轨道（见 `data-none`）。这样折叠判定、
-   * 宽度计算、探针测量全都只有一套逻辑，不需要为它开分支。
-   *
-   * 跟随界面语言：中文「无」/ 英文 `N/A`。
+   * 思考档位的无障碍可读名（供 aria-label 与信号格读屏使用，跟随界面语言）。
+   * 不支持思考档位的模型返回 null，按钮不绘制任何档位图形。
    */
-  const buttonEffortName = React.useMemo(() => {
-    if (hasNoEfforts) return t('effortNoneShort')
-    if (currentEffortName === null) return null
+  const buttonEffortLabel = React.useMemo(() => {
+    if (hasNoEfforts || currentEffortName === null) return null
     const key = effortKeyOf(currentEffortName)
     return key === undefined ? currentEffortName : t(key)
   }, [hasNoEfforts, currentEffortName, t])
 
   /**
-   * 竖条的填充比例与实际高度：档位文字被截断时替代它显示。
-   *
-   * 「没有档位」返回 0——它在竖条形态下画成短轨道、不填充（`data-none`）。
-   * progress 用 effortProgress，与面板滑杆严格同刻度（最低档为 0），写进 data-progress；
-   * 绘制高度用 effortMeterHeight：12px 高的竖条分不出「0」与「关闭」，所以抬到最小可见高度。
-   * 两者原先是两个逐行重复的 memo，合并成一处推导，免得以后只改一边导致刻度与高度对不上。
+   * 动态信号格状态：格数跟随当前模型实际有效思考档位数，
+   * 关闭思考时画全灰空信号 + 斜杠断口，不支持思考时返回 null（直接不画）。
    */
-  const effortMeter = React.useMemo(() => {
-    if (hasNoEfforts) return { progress: 0, height: 0 }
+  const buttonSignal = React.useMemo(() => {
+    if (hasNoEfforts) return null
     const reasoning = currentModel?.reasoning
     if (reasoning === undefined || reasoning.efforts.length <= 1) return null
     const ids = reasoning.efforts.map(e => e.id)
     const effort = selection?.reasoningEffort ?? reasoning.defaultEffort
-    return { progress: effortProgress(ids, effort), height: effortMeterHeight(ids, effort) }
+    return effortSignal(ids, effort)
   }, [selection?.reasoningEffort, currentModel, hasNoEfforts])
-  // 解构成原始值：下游折叠测量的依赖数组拿对象会每次变化、误触发重测。
-  const buttonEffortProgress = effortMeter?.progress ?? null
-  const buttonMeterHeight = effortMeter?.height ?? null
 
-  /** 折叠判定：按实测溢出量决定收箭头 / 换竖条，详见 use-effort-truncation.ts。 */
+  const signalTotal = buttonSignal?.total ?? 0
+  const signalOff = buttonSignal?.off ?? false
+  /** 信号格总占宽（含 margin: 0 1px 0 2px），用于量宽探针。 */
+  const signalProbeWidth = buttonSignal === null ? 0 : signalIconWidth(signalTotal, signalOff) + 3
+
+  /** 折叠判定：按实测溢出量决定收箭头 / 整块收名字，详见 use-effort-truncation.ts。 */
   const logoProbeRef = React.useRef<HTMLSpanElement | null>(null)
-  const effortProbeRef = React.useRef<HTMLSpanElement | null>(null)
+  const signalProbeRef = React.useRef<HTMLSpanElement | null>(null)
   const chevronProbeRef = React.useRef<HTMLSpanElement | null>(null)
-  const meterProbeRef = React.useRef<HTMLSpanElement | null>(null)
-  const labelProbeRef = React.useRef<HTMLSpanElement | null>(null)
   const collapse = useButtonCollapse(
     buttonRef,
     {
       logo: logoProbeRef,
-      effort: effortProbeRef,
+      signal: signalProbeRef,
       chevron: chevronProbeRef,
-      meter: meterProbeRef,
-      label: labelProbeRef,
     },
-    buttonEffortName !== null,
-    [buttonEffortName, buttonModelName, buttonEffortProgress],
+    buttonSignal !== null,
+    [buttonModelName, signalTotal, signalOff],
   )
-  const showEffortMeter = buttonEffortProgress !== null && collapse.showMeter
 
   /** 悬停提示保留完整信息：上游全名 + 档位，不跟按钮一起压缩。 */
   const buttonTitle = React.useMemo(() => {
@@ -270,14 +258,13 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
         type="button"
         className="dsh003-picker-btn"
         data-open={open ? 'true' : 'false'}
-        data-meter={showEffortMeter ? 'true' : 'false'}
         data-compact-chev={collapse.compactChevron ? 'true' : 'false'}
         data-compact-label={collapse.compactLabel ? 'true' : 'false'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={buttonEffortName === null
+        aria-label={buttonEffortLabel === null
           ? format(t('triggerAria'), { model: buttonModelName ?? t('modelFallback') })
-          : format(t('triggerAriaEffort'), { model: buttonModelName ?? t('modelFallback'), effort: buttonEffortName })}
+          : format(t('triggerAriaEffort'), { model: buttonModelName ?? t('modelFallback'), effort: buttonEffortLabel })}
         title={buttonTitle}
         disabled={locked}
         onClick={toggle}
@@ -286,40 +273,28 @@ export function ModelPickerButton({ locked = false, directory, t = fallbackTrans
           <ProviderLogo {...displayProviderIcon(currentGroup)} small />
         )}
         <span className="dsh003-picker-btn-label">{buttonModelName ?? t('modelFallback')}</span>
-        {buttonEffortName !== null && (
-          <span className="dsh003-picker-btn-effort">{buttonEffortName}</span>
+        {buttonSignal !== null && (
+          <EffortSignalIcon
+            total={buttonSignal.total}
+            active={buttonSignal.active}
+            off={buttonSignal.off}
+            label={buttonEffortLabel ?? ''}
+          />
         )}
-        {/* 量宽探针：按真实内容排版（宽度可读），但绝对定位、从不参与折叠，
-            所以测量结果与当前渲染状态无关——这是 0.2.19 抖动的根治方式。
-            外层是 0 尺寸裁剪框，避免探针伸出按钮撑出横向滚动。 */}
+        {/* 量宽探针：绝对定位、从不参与折叠，确保测量结果与当前渲染状态无关。 */}
         <span className="dsh003-picker-probes" aria-hidden="true">
           <span ref={logoProbeRef} className="dsh003-picker-probe dsh003-picker-logo-probe" />
-          {buttonEffortName !== null && (
-            <span ref={effortProbeRef} className="dsh003-picker-probe">{buttonEffortName}</span>
+          {buttonSignal !== null && (
+            <span
+              ref={signalProbeRef}
+              className="dsh003-picker-probe dsh003-picker-signal-probe"
+              style={{ width: `${signalProbeWidth}px` }}
+            />
           )}
           <span ref={chevronProbeRef} className="dsh003-picker-probe dsh003-picker-chev-probe">
             <IconChevronDownOutlineRegular />
           </span>
-          <span ref={meterProbeRef} className="dsh003-picker-probe dsh003-picker-meter-probe" />
-          {buttonModelName !== null && (
-            <span ref={labelProbeRef} className="dsh003-picker-probe dsh003-picker-label-probe">{buttonModelName}</span>
-          )}
         </span>
-        {showEffortMeter && (
-          <span
-            className="dsh003-picker-effort-meter"
-            role="img"
-            aria-label={buttonEffortName ?? ''}
-            data-empty={buttonMeterHeight === 0 ? 'true' : undefined}
-            data-none={hasNoEfforts ? 'true' : undefined}
-            data-progress={buttonEffortProgress}
-          >
-            <span
-              className="dsh003-picker-effort-meter-fill"
-              style={{ height: `${(buttonMeterHeight ?? 0) * 100}%` }}
-            />
-          </span>
-        )}
         <IconChevronDownOutlineRegular className="dsh003-picker-chev" />
       </button>
       {open && !locked && pos !== null && createPortal(

@@ -119,3 +119,35 @@ export function effortMeterHeight(effortIds: readonly string[], activeId: string
   // 最低的有效档：给一个看得见但不抢眼的起点。
   return scaled.includes(wanted) ? 0.25 : 0
 }
+
+/** 触发按钮信号格的派生状态。 */
+export interface EffortSignal {
+  /** 有效思考档位数（排除关闭态后的柱子总数）。 */
+  total: number
+  /** 点亮的柱子数（0 表示关闭或未知，1..total 对应最弱到最强有效档）。 */
+  active: number
+  /** 当前是否为关闭思考态（用于绘制斜杠断口）。 */
+  off: boolean
+}
+
+/**
+ * 推导触发按钮的动态信号格状态。
+ *
+ * - 格数跟随模型实际有效档位数（排除 `off`/`disabled` 等关闭写法），
+ *   与面板底部滑杆的刻度一一对应。
+ * - 关闭态画全灰空信号 + 斜杠（`active: 0, off: true`）。
+ * - 没有任何有效思考档（如全是关闭态）时返回 `null`，按钮不绘制信号格。
+ *
+ * @param effortIds - 该模型声明的全部档位 id，按由弱到强排列。
+ * @param activeId - 当前生效的档位 id。
+ */
+export function effortSignal(effortIds: readonly string[], activeId: string | undefined): EffortSignal | null {
+  const scaled = effortIds.map(normalize).filter(id => !OFF_EFFORTS.has(id))
+  if (scaled.length === 0) return null
+  if (activeId === undefined) return { total: scaled.length, active: 0, off: false }
+  const wanted = normalize(activeId)
+  if (OFF_EFFORTS.has(wanted)) return { total: scaled.length, active: 0, off: true }
+  const rank = scaled.indexOf(wanted)
+  if (rank < 0) return { total: scaled.length, active: 0, off: false }
+  return { total: scaled.length, active: rank + 1, off: false }
+}

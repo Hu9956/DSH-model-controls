@@ -148,17 +148,11 @@ const key = async (element, value, type = 'keydown') => {
  * @param {{ available: number, effort: number, chevron?: number, logo?: number }} spec
  * @returns 还原函数。
  */
-function stubLayout({ available, effort, chevron = 14, logo = 16, label = 0 }) {
-  // 顺序敏感：档位文字探针只带通用类，必须放在专属类之后判断，
-  // 否则 logo / 箭头 / 竖条探针都会被它抢先匹配。
+function stubLayout({ available, signal = 15.5, chevron = 14, logo = 16 }) {
   const widths = [
     ['dsh003-picker-logo-probe', logo],
     ['dsh003-picker-chev-probe', chevron],
-    ['dsh003-picker-meter-probe', 3],
-    // 模型名探针：按「13px 字约 7px/字符」估算真实排版宽度。
-    // 必须排在通用探针之前，否则会被它抢先匹配成档位宽度。
-    ['dsh003-picker-label-probe', Math.max(20, (label ?? 0) * 7)],
-    ['dsh003-picker-probe', effort],
+    ['dsh003-picker-signal-probe', signal],
   ]
   // 注意：文件顶部给 HTMLElement.prototype 设过兜底桩，它遮蔽 Element.prototype，
   // 所以这里必须覆盖 HTMLElement.prototype 才能生效。
@@ -280,8 +274,13 @@ test('the trigger shortens the model name but keeps the route source verbatim', 
   const trigger = query('.dsh003-picker-btn')
   // 品牌词去掉、路由来源原样保留（供应商不改）。
   assert.equal(query('.dsh003-picker-btn-label').textContent, 'V4.1-Flash · routing group')
-  // 档位跟随界面语言：默认中文兜底。
-  assert.equal(query('.dsh003-picker-btn-effort').textContent, '高')
+  // 触发按钮以动态信号格显示思考强度，读屏名跟随界面语言（默认中文兜底）。
+  const signal = query('.dsh003-picker-effort-signal')
+  assert.ok(signal !== null)
+  assert.equal(signal.getAttribute('data-total'), '2')
+  assert.equal(signal.getAttribute('data-active'), '2')
+  assert.equal(signal.getAttribute('data-off'), 'false')
+  assert.equal(signal.getAttribute('aria-label'), '高')
   // 悬停提示仍是完整上游名，压缩不外溢。
   assert.equal(trigger.getAttribute('title'), 'Deepseek-V4.1-Flash · routing group · High')
 })
@@ -311,7 +310,7 @@ test('the effort on the trigger follows the interface language', async () => {
     return template.replace(/\{(\w+)\}/g, (whole, name) => name in params ? String(params[name]) : whole)
   }
   await action(() => root.render(React.createElement(plugin.ModelPickerButton, { directory: f.directory, t })))
-  assert.equal(query('.dsh003-picker-btn-effort').textContent, 'High')
+  assert.equal(query('.dsh003-picker-effort-signal').getAttribute('aria-label'), 'High')
   assert.equal(query('.dsh003-picker-btn').getAttribute('aria-label'),
     'Choose a model, currently Model a, reasoning effort High')
 })
@@ -407,52 +406,66 @@ test('the model entry shortens names when the preference is absent or on', async
   delete win.__DSH_MODEL_CONTROLS_COMPACT_NAMES__
 })
 
-test('the trigger renders an effort meter when the effort word does not fit', async () => {
-  // 折叠判定是实测的：这里给出「按钮只剩 60px」的几何，档位文字 26px，
-  // 连「logo + 文字 + 一个字宽模型名」都放不下 → 应换竖条。
-  const restore = stubLayout({ available: 60, effort: 26 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    const meter = query('.dsh003-picker-effort-meter')
-    assert.ok(meter !== null, 'an effort word that does not fit must give way to the meter')
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'true')
-    // 3 档里的最强档 → 满格；填充方向由 CSS 的 bottom:0 决定。
-    assert.equal(meter.getAttribute('data-progress'), '1')
-    assert.equal(query('.dsh003-picker-effort-meter-fill').style.height, '100%')
-    // 读屏应读到当前档位名，而不是一个空 span。
-    assert.equal(meter.getAttribute('aria-label'), '高')
-  } finally { restore() }
+test('the trigger draws dynamic signal bars matching the model’s real effort count', async () => {
+  const f = fixture()
+  f.publish({
+    current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
+    groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
+      reasoning: {
+        efforts: [
+          { id: 'minimal', name: 'Minimal' },
+          { id: 'low', name: 'Low' },
+          { id: 'medium', name: 'Medium' },
+          { id: 'high', name: 'High' },
+          { id: 'xhigh', name: 'Extra High' },
+        ],
+        defaultEffort: 'medium',
+      } }] }],
+  })
+  await render(f.directory)
+  const signal = query('.dsh003-picker-effort-signal')
+  assert.ok(signal !== null)
+  assert.equal(signal.getAttribute('data-total'), '5')
+  assert.equal(signal.getAttribute('data-active'), '4')
+  assert.equal(signal.getAttribute('data-off'), 'false')
+  assert.equal(signal.getAttribute('aria-label'), '高')
+  const bars = queryAll('.dsh003-picker-signal-bar')
+  assert.equal(bars.length, 5)
+  assert.equal(bars.filter(b => b.getAttribute('data-active') === 'true').length, 4)
+  assert.equal(query('.dsh003-picker-signal-slash'), null)
 })
 
-test('the meter stays hidden while the effort word still fits', async () => {
-  const restore = stubLayout({ available: 360, effort: 26 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'false',
-      'no meter while the word is readable')
-    assert.equal(query('.dsh003-picker-btn-effort').textContent, '高')
-  } finally { restore() }
+test('off reasoning effort draws dim bars with a masked diagonal slash', async () => {
+  const f = fixture()
+  f.publish({
+    current: { provider: 'p', model: 'a', reasoningEffort: 'off' },
+    groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
+      reasoning: {
+        efforts: [
+          { id: 'off', name: 'Off' },
+          { id: 'low', name: 'Low' },
+          { id: 'medium', name: 'Medium' },
+          { id: 'high', name: 'High' },
+        ],
+        defaultEffort: 'medium',
+      } }] }],
+  })
+  await render(f.directory)
+  const signal = query('.dsh003-picker-effort-signal')
+  assert.ok(signal !== null)
+  assert.equal(signal.getAttribute('data-total'), '3', 'off itself does not add a bar')
+  assert.equal(signal.getAttribute('data-active'), '0')
+  assert.equal(signal.getAttribute('data-off'), 'true')
+  assert.equal(signal.getAttribute('aria-label'), '关闭')
+  const bars = queryAll('.dsh003-picker-signal-bar')
+  assert.equal(bars.length, 3)
+  assert.equal(bars.filter(b => b.getAttribute('data-active') === 'true').length, 0)
+  assert.ok(query('.dsh003-picker-signal-slash') !== null, 'off state must render the slash')
+  assert.ok(signal.querySelector('mask') !== null, 'slash cutout must use an SVG mask')
 })
 
-test('the chevron stays while the effort word and model name have room', async () => {
-  // 上限够宽、能放下最宽档位文字：箭头必须留着（它是唯一的展开提示）。
-  // 注意这里是「行剩余 600px」，经 45% 后上限 270px——足够放下
-  // logo + 名字 + `Extra high`(66px) + 箭头，且名字仍远超 40px。
-  const restore = stubLayout({ available: 600, effort: 62 })
+test('the chevron stays while the signal icon and model name have room', async () => {
+  const restore = stubLayout({ available: 600, signal: 15.5 })
   try {
     const f = fixture()
     f.publish({
@@ -464,107 +477,12 @@ test('the chevron stays while the effort word and model name have room', async (
     await action(() => {})
     const trigger = query('.dsh003-picker-btn')
     assert.equal(trigger.getAttribute('data-compact-chev'), 'false')
-    assert.equal(trigger.getAttribute('data-meter'), 'false')
+    assert.equal(trigger.getAttribute('data-compact-label'), 'false')
   } finally { restore() }
 })
 
-test('a long model name hands the effort word to the meter', async () => {
-  // 判据是「模型名放不下才换竖条」，不是按钮窄到某个值。
-  // 这里名字很长（V4.1 Flash Free · routing group），140px 的按钮放不下它，
-  // 于是换竖条把档位文字那 24px 让给名字。
-  const restore = stubLayout({ available: 200, effort: 26, label: 34 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'V4.1 Flash Free · routing group',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    const cap = Number.parseFloat(query('.dsh003-picker-btn').style.getPropertyValue('--dsh003-max'))
-    // 200 × 0.45 = 90，低于下限 140，因此按钮仍是 140px。
-    assert.equal(cap, 140, `the 140px floor applies here, got ${cap}`)
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'true',
-      'the name cannot fit at 140px, so the word yields to the meter')
-  } finally { restore() }
-})
-
-test('on a wide row a long name is capped and the effort word stays as text', async () => {
-  // 名字有自身上限（LABEL_MAX = 180px）：宽屏下它被截断而不是继续变长，
-  // 档位文字应完整显示。label: 60 → 探针 420px，远超 180px 上限。
-  // 若判据仍按名字完整宽度算，这里会误判成竖条。
-  const restore = stubLayout({ available: 1200, effort: 26, label: 60 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'opus-5.5 · Kiro · Remote magpie and a very long tail',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'false',
-      'the capped name fits, so the effort word must stay readable')
-    assert.equal(query('.dsh003-picker-btn-effort').textContent, '高')
-  } finally { restore() }
-})
-
-test('a short model name keeps the word even on a narrow button', async () => {
-  // 名字本来就放得下时，竖条没有存在的理由——它只会变成一个没有意义的图形。
-  // 这也是「竖条时有时无」的修正：短名字永远保留文字，不再看按钮多宽。
-  const restore = stubLayout({ available: 200, effort: 26 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Opus-5',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'false',
-      'a short name fits, so the word stays')
-  } finally { restore() }
-})
-
-test('switching effort levels never changes the button shape', async () => {
-  // 这是「竖条时有时无」的直接回归：判据曾经依赖当前档位文字的宽度，
-  // 于是同一个按钮里切「中」(12px) 与「最高」(24px) 会在文字/竖条间翻转。
-  // 现在判据只看模型名放不放得下，与选中的是哪一档无关。
-  const restore = stubLayout({ available: 374, effort: 24, label: 34 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'medium' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'V4.1 Flash Free · routing group',
-        reasoning: {
-          efforts: [{ id: 'medium', name: '中' }, { id: 'max', name: '最高' }],
-          defaultEffort: 'medium',
-        } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    const first = query('.dsh003-picker-btn').getAttribute('data-meter')
-
-    // 切到名字更长的档位：形态必须一模一样。
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'max' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'V4.1 Flash Free · routing group',
-        reasoning: {
-          efforts: [{ id: 'medium', name: '中' }, { id: 'max', name: '最高' }],
-          defaultEffort: 'medium',
-        } }] }],
-    })
-    await action(() => {})
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), first,
-      'the shape must not flip just because a longer effort label was picked')
-  } finally { restore() }
-})
-
-test('at the narrowest width the model name is dropped instead of left half-cut', async () => {
-  // 按钮可用宽度只够 logo + 竖条：模型名必须整个收起，不能留下「V.…」。
-  const restore = stubLayout({ available: 40, effort: 26 })
+test('at the narrowest width the model name is dropped while keeping logo and signal', async () => {
+  const restore = stubLayout({ available: 50, signal: 15.5 })
   try {
     const f = fixture()
     f.publish({
@@ -575,14 +493,14 @@ test('at the narrowest width the model name is dropped instead of left half-cut'
     await render(f.directory)
     await action(() => {})
     const trigger = query('.dsh003-picker-btn')
+    assert.equal(trigger.getAttribute('data-compact-chev'), 'true')
     assert.equal(trigger.getAttribute('data-compact-label'), 'true', 'the name goes away entirely')
-    assert.equal(trigger.getAttribute('data-meter'), 'true', 'the meter stays: it still carries information')
+    assert.ok(query('.dsh003-picker-effort-signal') !== null, 'the signal icon stays')
   } finally { restore() }
 })
 
 test('the model name survives while it still has room to read', async () => {
-  // 只要还分得到一个字宽以上，就必须保留模型名——那是「在用哪个模型」的唯一线索。
-  const restore = stubLayout({ available: 120, effort: 26 })
+  const restore = stubLayout({ available: 120, signal: 15.5 })
   try {
     const f = fixture()
     f.publish({
@@ -597,7 +515,7 @@ test('the model name survives while it still has room to read', async () => {
 })
 
 test('the measured width is written to the button so the row never wraps', async () => {
-  const restore = stubLayout({ available: 260, effort: 26 })
+  const restore = stubLayout({ available: 260, signal: 15.5 })
   try {
     const f = fixture()
     f.publish({
@@ -607,17 +525,12 @@ test('the measured width is written to the button so the row never wraps', async
     })
     await render(f.directory)
     await action(() => {})
-    // CSS 用 var(--dsh003-max) 当 max-width：宽度来自实测，不是硬编码公式。
-    // 现在是「行剩余 × 0.45，下限 140、上限 360」，而不是「剩余多少给多少」——
-    // 后者会让手机上的按钮正好占满整行。260 × 0.45 = 117，低于下限，取 140。
     assert.equal(query('.dsh003-picker-btn').style.getPropertyValue('--dsh003-max'), '140px')
   } finally { restore() }
 })
 
 test('the button never eats the whole composer row on a phone', async () => {
-  // 回归用例：截图里 393px 的手机上按钮占满整行剩余（100%），
-  // 看起来就是「输入框底部三分之二都是它」。修正后必须只占约 45%。
-  const restore = stubLayout({ available: 248, effort: 26 })
+  const restore = stubLayout({ available: 248, signal: 15.5 })
   try {
     const f = fixture()
     f.publish({
@@ -628,17 +541,13 @@ test('the button never eats the whole composer row on a phone', async () => {
     await render(f.directory)
     await action(() => {})
     const cap = Number.parseFloat(query('.dsh003-picker-btn').style.getPropertyValue('--dsh003-max'))
-    // 248 × 0.45 = 112，低于下限，因此取 140（约占 56%），
-    // 而不是修复前的 248（100%）。下限的作用见 MIN_CAP。
     assert.equal(cap, 140, `the 140px floor applies here, got ${cap}px`)
     assert.ok(cap / 248 <= 0.57, `the button must not fill the row, got ${(cap / 248 * 100).toFixed(0)}%`)
   } finally { restore() }
 })
 
-test('a model with no effort levels shows "无" in the word form', async () => {
-  // 「没有档位」走和普通档位同一条管线：文字形态下它就是一个名叫「无」的档位。
-  // 以前什么都不画，和「还没加载完」长得一样，用户会以为出了 bug。
-  const restore = stubLayout({ available: 400, effort: 26, label: 4 })
+test('a model with no effort levels draws no signal icon and keeps a clean aria-label', async () => {
+  const restore = stubLayout({ available: 400 })
   try {
     const f = fixture()
     f.publish({
@@ -647,54 +556,13 @@ test('a model with no effort levels shows "无" in the word form', async () => {
     })
     await render(f.directory)
     await action(() => {})
-    const effort = query('.dsh003-picker-btn-effort')
-    assert.ok(effort !== null, 'a model with no levels must still fill the effort slot')
-    assert.equal(effort.textContent, '无')
-    // 文字形态下不该有竖条——它们互斥，就像「高」和正常竖条互斥一样。
-    assert.equal(query('.dsh003-picker-effort-meter'), null)
+    assert.equal(query('.dsh003-picker-effort-signal'), null, 'no reasoning levels means no signal icon')
+    assert.equal(query('.dsh003-picker-btn').getAttribute('aria-label'), '选择模型，当前 Opus-5')
   } finally { restore() }
 })
 
-test('a model with no effort levels shows a short dim rail in the meter form', async () => {
-  // 竖条形态下同一个「无档位」画成短轨道：8px 高、6% 不透明、不填充。
-  // 与「关闭思考」的空轨道（12px、10%）区分开——意思不同，外观就必须不同。
-  const restore = stubLayout({ available: 200, effort: 26, label: 34 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'V4.1 Flash Free · routing group' }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    const meter = query('.dsh003-picker-effort-meter')
-    assert.ok(meter !== null, 'the long name forces the meter form')
-    assert.equal(meter.getAttribute('data-none'), 'true', 'and it must be marked as "no levels"')
-    assert.equal(meter.getAttribute('data-empty'), 'true', 'with nothing filled in')
-    // 档位文字是淡出而不是删除（display:none 无法过渡），所以它仍在 DOM 里。
-    // 要断言的是「按钮处于竖条形态」，而不是「元素不存在」。
-    assert.equal(query('.dsh003-picker-btn').getAttribute('data-meter'), 'true')
-  } finally { restore() }
-})
-
-test('a model with levels never shows the "no levels" marker', async () => {
-  const restore = stubLayout({ available: 400, effort: 26 })
-  try {
-    const f = fixture()
-    f.publish({
-      current: { provider: 'p', model: 'a', reasoningEffort: 'high' },
-      groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a',
-        reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'low' } }] }],
-    })
-    await render(f.directory)
-    await action(() => {})
-    assert.notEqual(query('.dsh003-picker-btn-effort')?.textContent, '无',
-      'a model with levels must not claim it has none')
-  } finally { restore() }
-})
-
-test('the "no levels" marker explains itself on hover', async () => {
-  const restore = stubLayout({ available: 400, effort: 26 })
+test('the hover title still explains when a model has no effort levels', async () => {
+  const restore = stubLayout({ available: 400 })
   try {
     const f = fixture()
     f.publish({
@@ -708,25 +576,14 @@ test('the "no levels" marker explains itself on hover', async () => {
   } finally { restore() }
 })
 
-test('a model without levels carries no meter', async () => {
-  const f = fixture()
-  f.publish({
-    current: { provider: 'p', model: 'a' },
-    groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a' }] }],
-  })
-  await render(f.directory)
-  await action(() => {})
-  assert.equal(query('.dsh003-picker-effort-meter'), null, 'no reasoning levels means nothing to meter')
-})
-
-test('a model without effort levels renders no meter at all', async () => {
+test('a model without effort levels renders no signal even if a stale reasoningEffort is present', async () => {
   const f = fixture()
   f.publish({
     current: { provider: 'p', model: 'a', reasoningEffort: 'low' },
     groups: [{ id: 'p', name: 'Provider', models: [{ id: 'a', name: 'Model a' }] }],
   })
   await render(f.directory)
-  assert.equal(query('.dsh003-picker-effort-meter'), null)
+  assert.equal(query('.dsh003-picker-effort-signal'), null)
 })
 
 test('pointercancel restores the confirmed effort and sends no selection', async () => {
